@@ -13,11 +13,10 @@
 3. [Quick Setup & Opening the Application](#3-quick-setup--opening-the-application)
 4. [How to Recover a Deleted File from Your USB Pendrive (Step-by-Step)](#4-how-to-recover-a-deleted-file-from-your-usb-pendrive-step-by-step)
 5. [How to Run a Safe Practice Demo (`Tab 1: Overwrite & AI Recovery`)](#5-how-to-run-a-safe-practice-demo-tab-1-overwrite--ai-recovery)
-6. [How to Repair an Already-Damaged Text File (`Tab 3`)](#6-how-to-repair-an-already-damaged-text-file-tab-3)
-7. [Batch Benchmark & Settings (`Tab 4` & `Settings`)](#7-batch-benchmark--settings-tab-4--settings)
-8. [Understanding the Results](#8-understanding-the-results)
-9. [Troubleshooting & Frequently Asked Questions](#9-troubleshooting--frequently-asked-questions)
-10. [How to Convert This Manual to PDF](#10-how-to-convert-this-manual-to-pdf)
+6. [Configuring API Key & Models (`Settings`)](#6-configuring-api-key--models-settings)
+7. [Understanding the Results](#7-understanding-the-results)
+8. [Troubleshooting & Frequently Asked Questions](#8-troubleshooting--frequently-asked-questions)
+9. [How to Convert This Manual to PDF](#9-how-to-convert-this-manual-to-pdf)
 
 ---
 
@@ -129,30 +128,15 @@ Use **Tab 1 (`1. Overwrite & AI Recovery (Auto)`)** for classroom demonstrations
 
 ---
 
-## 6. How to Repair an Already-Damaged Text File (`Tab 3`)
+## 6. Configuring API Key & Models (`Settings`)
 
-If you already have a corrupted or partially overwritten `.txt` file saved on your computer (for example, from another recovery tool):
-
-1. Click **`3. Single File AI Repair`**.
-2. Click **`Browse Damaged .txt...`** and select the broken text file.
-3. Leave **Original File (Optional)** empty unless you want accuracy scoring.
-4. Click **`Detect Gaps & Repair with AI`**.
-5. Review the masked gaps and the repaired output, then click **`Save Repaired Text As...`**.
-
----
-
-## 7. Batch Benchmark & Settings (`Tab 4` & `Settings`)
-
-### `4. Batch Dataset Simulation`
-* Automatically generates multiple sample documents inside an isolated `.img` container, simulates overwrites across the chosen **Overwrite Corruption %** (`5%` to `50%`), carves, repairs with Gemini AI, and writes an evaluation summary to `output/evaluation/`.
-
-### `Settings`
+Open the **`Settings`** tab whenever you want to update your AI configuration:
 * **Gemini API Key:** Paste or inspect your Google Gemini API key (click **Show** to reveal).
 * **Primary Model / Fallback Model:** Configure which Gemini models are used (if the primary model hits quota or fails, the fallback model is called automatically).
 
 ---
 
-## 8. Understanding the Results
+## 7. Understanding the Results
 
 | Panel / Metric | What It Means |
 | :--- | :--- |
@@ -164,7 +148,7 @@ If you already have a corrupted or partially overwritten `.txt` file saved on yo
 
 ---
 
-## 9. Troubleshooting & Frequently Asked Questions
+## 8. Troubleshooting & Frequently Asked Questions
 
 ### 1. "Administrator Permission Required" appears when scanning USB
 * **Fix:** Click **`Restart as Admin`** in the top-right header (or right-click `Launch_Recovery_App.bat` -> **Run as administrator**).
@@ -185,7 +169,7 @@ If you already have a corrupted or partially overwritten `.txt` file saved on yo
 
 ---
 
-## 10. How to Convert This Manual to PDF
+## 9. How to Convert This Manual to PDF
 
 This file (`USER_MANUAL.md`) uses clean, standard Markdown so you can export it to PDF with any common tool:
 

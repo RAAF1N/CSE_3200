@@ -1,6 +1,6 @@
 """
 Windows Desktop GUI for the Forensic Partial Data Recovery + AI Reconstruction System.
-Allows full USB pendrive recovery, single-file AI repair, and safe container simulation
+Allows automated overwrite + AI recovery simulation and real USB pendrive recovery
 without requiring any terminal commands.
 """
 
@@ -26,25 +26,18 @@ from core_engine import (
     CARVED_DIR,
     DAMAGE_MAPS_DIR,
     DEFAULT_API_KEY,
-    EVALUATION_DIR,
     FALLBACK_MODEL,
-    GROUND_TRUTH_DIR,
-    MANIFEST_PATH,
     OUTPUT_DIR,
     PRIMARY_MODEL,
     RECONSTRUCTED_DIR,
     apply_bit_level_overwrite,
-    apply_controlled_overwrite,
     apply_new_file_head_overwrite,
     bytes_to_bit_preview,
     bytes_to_hex_preview,
-    carve_device_or_image,
     carve_plaintext_by_anchor,
     carve_plaintext_heuristic,
     create_simulated_disk_image,
     ensure_output_dirs,
-    generate_ground_truth_dataset,
-    write_dataset_to_disk,
 )
 from ai_recovery import (
     GeminiReconstructor,
@@ -53,9 +46,6 @@ from ai_recovery import (
     compute_rouge_l,
     compute_word_metrics,
     detect_corrupted_spans_for_real_file,
-    run_evaluation_pipeline,
-    run_gap_detection_batch,
-    run_reconstruction_batch,
 )
 
 
@@ -259,20 +249,14 @@ class RecoveryApp(tk.Tk):
 
         self.tab_auto = ttk.Frame(self.notebook, padding=10)
         self.tab_usb = ttk.Frame(self.notebook, padding=10)
-        self.tab_file = ttk.Frame(self.notebook, padding=10)
-        self.tab_sim = ttk.Frame(self.notebook, padding=10)
         self.tab_settings = ttk.Frame(self.notebook, padding=10)
 
         self.notebook.add(self.tab_auto, text="  1. Overwrite & AI Recovery (Auto)  ")
         self.notebook.add(self.tab_usb, text="  2. USB Raw Sector Scanner  ")
-        self.notebook.add(self.tab_file, text="  3. Single File AI Repair  ")
-        self.notebook.add(self.tab_sim, text="  4. Batch Dataset Simulation  ")
         self.notebook.add(self.tab_settings, text="  Settings  ")
 
         self._build_auto_tab()
         self._build_usb_tab()
-        self._build_file_tab()
-        self._build_sim_tab()
         self._build_settings_tab()
 
     # -----------------------------------------------------------------------
@@ -630,129 +614,7 @@ class RecoveryApp(tk.Tk):
         ttk.Button(btm, text="Open Output Folder", command=self._open_output_folder).pack(side="left")
 
     # -----------------------------------------------------------------------
-    # TAB 2: Single File AI Repair
-    # -----------------------------------------------------------------------
-    def _build_file_tab(self) -> None:
-        card = ttk.Frame(self.tab_file, style="Card.TFrame", padding=14)
-        card.pack(fill="x", pady=(0, 8))
-
-        ttk.Label(card, text="Damaged / Corrupted Text File:", style="Section.TLabel").grid(
-            row=0, column=0, sticky="w", padx=(0, 10), pady=4
-        )
-        self.file_damaged_var = tk.StringVar()
-        ttk.Entry(card, textvariable=self.file_damaged_var, width=54).grid(
-            row=0, column=1, sticky="ew", pady=4
-        )
-        ttk.Button(
-            card, text="Browse Damaged .txt...", command=self._browse_damaged_file
-        ).grid(row=0, column=2, sticky="w", padx=(8, 0))
-
-        ttk.Label(card, text="Original File (Optional):", style="Section.TLabel").grid(
-            row=1, column=0, sticky="w", padx=(0, 10), pady=4
-        )
-        self.file_orig_var = tk.StringVar()
-        ttk.Entry(card, textvariable=self.file_orig_var, width=54).grid(
-            row=1, column=1, sticky="ew", pady=4
-        )
-        f_btns = ttk.Frame(card, style="Card.TFrame")
-        f_btns.grid(row=1, column=2, sticky="w", padx=(8, 0))
-        ttk.Button(f_btns, text="Browse Original...", command=self._browse_file_original).pack(side="left", padx=(0, 5))
-        ttk.Button(f_btns, text="Clear", command=lambda: self.file_orig_var.set("")).pack(side="left")
-
-        card.columnconfigure(1, weight=1)
-
-        act = ttk.Frame(self.tab_file)
-        act.pack(fill="x", pady=(0, 8))
-        self.btn_file_repair = ttk.Button(
-            act,
-            text="Detect Gaps & Repair with AI",
-            style="Primary.TButton",
-            command=self._start_file_repair,
-        )
-        self.btn_file_repair.pack(side="left", padx=(0, 10))
-        ttk.Button(
-            act,
-            text="Save Repaired Text As...",
-            command=self._save_file_tab_result,
-        ).pack(side="left", padx=(0, 10))
-        self.file_status_var = tk.StringVar(value="Select a damaged text file to reconstruct.")
-        ttk.Label(act, textvariable=self.file_status_var).pack(side="left")
-
-        panes = ttk.PanedWindow(self.tab_file, orient="horizontal")
-        panes.pack(fill="both", expand=True)
-
-        left_f = ttk.LabelFrame(panes, text="Masked Input (Gaps Detected)", padding=6)
-        right_f = ttk.LabelFrame(panes, text="AI Reconstructed Output", padding=6)
-        panes.add(left_f, weight=1)
-        panes.add(right_f, weight=1)
-
-        self.file_masked_box = scrolledtext.ScrolledText(left_f, wrap="word", font=("Consolas", 10))
-        self.file_masked_box.pack(fill="both", expand=True)
-
-        self.file_reconstructed_box = scrolledtext.ScrolledText(right_f, wrap="word", font=("Consolas", 10))
-        self.file_reconstructed_box.pack(fill="both", expand=True)
-
-    # -----------------------------------------------------------------------
-    # TAB 3: Safe Container Simulation
-    # -----------------------------------------------------------------------
-    def _build_sim_tab(self) -> None:
-        card = ttk.Frame(self.tab_sim, style="Card.TFrame", padding=14)
-        card.pack(fill="x", pady=(0, 8))
-
-        ttk.Label(card, text="Container Image Path (.img):", style="Section.TLabel").grid(
-            row=0, column=0, sticky="w", padx=(0, 10), pady=4
-        )
-        self.sim_path_var = tk.StringVar(value=str(OUTPUT_DIR / "simulated_usb.img"))
-        ttk.Entry(card, textvariable=self.sim_path_var, width=54).grid(
-            row=0, column=1, sticky="ew", pady=4
-        )
-        ttk.Button(card, text="Save As...", command=self._browse_sim_path).grid(
-            row=0, column=2, sticky="w", padx=(8, 0)
-        )
-
-        ttk.Label(card, text="Container Size (MiB):", style="Section.TLabel").grid(
-            row=1, column=0, sticky="w", padx=(0, 10), pady=4
-        )
-        self.sim_size_var = tk.IntVar(value=16)
-        ttk.Spinbox(card, from_=4, to=256, textvariable=self.sim_size_var, width=10).grid(
-            row=1, column=1, sticky="w", pady=4
-        )
-
-        ttk.Label(card, text="Overwrite Corruption %:", style="Section.TLabel").grid(
-            row=2, column=0, sticky="w", padx=(0, 10), pady=4
-        )
-        self.sim_pct_var = tk.DoubleVar(value=20.0)
-        pct_frame = ttk.Frame(card, style="Card.TFrame")
-        pct_frame.grid(row=2, column=1, sticky="ew", pady=4)
-        ttk.Scale(pct_frame, from_=5, to=50, variable=self.sim_pct_var, orient="horizontal").pack(
-            side="left", fill="x", expand=True, padx=(0, 10)
-        )
-        self.sim_pct_label = ttk.Label(pct_frame, text="20%", style="Card.TLabel", width=6)
-        self.sim_pct_label.pack(side="left")
-        self.sim_pct_var.trace_add(
-            "write", lambda *_: self.sim_pct_label.config(text=f"{self.sim_pct_var.get():.0f}%")
-        )
-
-        card.columnconfigure(1, weight=1)
-
-        act = ttk.Frame(self.tab_sim)
-        act.pack(fill="x", pady=(0, 8))
-        self.btn_sim_run = ttk.Button(
-            act,
-            text="Run Full Simulation & Evaluation",
-            style="Primary.TButton",
-            command=self._start_simulation,
-        )
-        self.btn_sim_run.pack(side="left", padx=(0, 10))
-        ttk.Button(act, text="Open Evaluation Folder", command=lambda: self._open_folder(EVALUATION_DIR)).pack(side="left")
-
-        self.sim_log = scrolledtext.ScrolledText(
-            self.tab_sim, wrap="word", font=("Consolas", 9), bg="#111827", fg="#E5E7EB"
-        )
-        self.sim_log.pack(fill="both", expand=True)
-
-    # -----------------------------------------------------------------------
-    # TAB 4: Settings
+    # Settings Tab
     # -----------------------------------------------------------------------
     def _build_settings_tab(self) -> None:
         card = ttk.Frame(self.tab_settings, style="Card.TFrame", padding=16)
@@ -892,31 +754,6 @@ class RecoveryApp(tk.Tk):
         if path:
             self.usb_orig_var.set(path)
 
-    def _browse_damaged_file(self) -> None:
-        path = filedialog.askopenfilename(
-            title="Select Damaged Text File",
-            filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")],
-        )
-        if path:
-            self.file_damaged_var.set(path)
-
-    def _browse_file_original(self) -> None:
-        path = filedialog.askopenfilename(
-            title="Select Original File (Optional)",
-            filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")],
-        )
-        if path:
-            self.file_orig_var.set(path)
-
-    def _browse_sim_path(self) -> None:
-        path = filedialog.asksaveasfilename(
-            title="Choose Container Image Location",
-            defaultextension=".img",
-            filetypes=[("Disk Image", "*.img"), ("All Files", "*.*")],
-        )
-        if path:
-            self.sim_path_var.set(path)
-
     def _open_folder(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         if sys.platform == "win32":
@@ -942,21 +779,6 @@ class RecoveryApp(tk.Tk):
             Path(path).write_text(text, encoding="utf-8")
             messagebox.showinfo("Saved", f"Recovered file saved to:\n{path}")
 
-    def _save_file_tab_result(self) -> None:
-        text = self.file_reconstructed_box.get("1.0", "end-1c")
-        if not text.strip():
-            messagebox.showinfo("Nothing to Save", "Repair a file first.")
-            return
-        path = filedialog.asksaveasfilename(
-            title="Save Repaired Text File",
-            defaultextension=".txt",
-            initialfile="repaired_document.txt",
-            filetypes=[("Text Files", "*.txt"), ("All Files", "*.*")],
-        )
-        if path:
-            Path(path).write_text(text, encoding="utf-8")
-            messagebox.showinfo("Saved", f"Repaired file saved to:\n{path}")
-
     def _cancel_operation(self) -> None:
         self.cancel_event.set()
         self.usb_status_var.set("Cancelling...")
@@ -972,9 +794,6 @@ class RecoveryApp(tk.Tk):
 
     def _log_usb(self, msg: str) -> None:
         self.ui_queue.put(("usb_log", msg))
-
-    def _log_sim(self, msg: str) -> None:
-        self.ui_queue.put(("sim_log", msg))
 
     def _poll_queue(self) -> None:
         try:
@@ -1034,27 +853,6 @@ class RecoveryApp(tk.Tk):
                     self.btn_usb_start.config(state="normal")
                     self.btn_usb_cancel.config(state="disabled")
                     messagebox.showerror("USB Recovery Error", payload)
-                elif kind == "file_done":
-                    masked_txt, rec_txt, status = payload
-                    self.file_masked_box.delete("1.0", "end")
-                    self.file_masked_box.insert("1.0", masked_txt)
-                    self.file_reconstructed_box.delete("1.0", "end")
-                    self.file_reconstructed_box.insert("1.0", rec_txt)
-                    self.file_status_var.set(status)
-                    self.btn_file_repair.config(state="normal")
-                elif kind == "file_error":
-                    self.file_status_var.set("Error")
-                    self.btn_file_repair.config(state="normal")
-                    messagebox.showerror("Repair Error", payload)
-                elif kind == "sim_log":
-                    self.sim_log.insert("end", payload + "\n")
-                    self.sim_log.see("end")
-                elif kind == "sim_done":
-                    self.btn_sim_run.config(state="normal")
-                    messagebox.showinfo("Simulation Complete", payload)
-                elif kind == "sim_error":
-                    self.btn_sim_run.config(state="normal")
-                    messagebox.showerror("Simulation Error", payload)
         except queue.Empty:
             pass
         self.after(100, self._poll_queue)
@@ -1487,139 +1285,6 @@ class RecoveryApp(tk.Tk):
 
         self.active_worker = threading.Thread(target=worker, daemon=True)
         self.active_worker.start()
-
-    # -----------------------------------------------------------------------
-    # Worker 2: Single File AI Repair
-    # -----------------------------------------------------------------------
-    def _start_file_repair(self) -> None:
-        if self._is_busy():
-            messagebox.showwarning("Busy", "Another operation is currently running.")
-            return
-
-        dmg_path_str = self.file_damaged_var.get().strip()
-        if not dmg_path_str or not Path(dmg_path_str).exists():
-            messagebox.showwarning("Missing File", "Please choose an existing damaged .txt file.")
-            return
-
-        orig_str = self.file_orig_var.get().strip()
-        orig_path = Path(orig_str) if orig_str and Path(orig_str).exists() else None
-        self.btn_file_repair.config(state="disabled")
-        self.file_status_var.set("Detecting gaps and querying Gemini AI...")
-
-        def worker() -> None:
-            try:
-                ensure_output_dirs()
-                dmg_path = Path(dmg_path_str)
-                carved_text = dmg_path.read_text(encoding="utf-8", errors="replace")
-                orig_text = orig_path.read_text(encoding="utf-8", errors="replace") if orig_path else None
-
-                gap_info = detect_corrupted_spans_for_real_file(carved_text, orig_text)
-                masked_text = gap_info["masked_text"]
-
-                reconstructor = GeminiReconstructor(
-                    api_key=self.api_key_var.get().strip(),
-                    primary_model=self.primary_model_var.get().strip(),
-                    fallback_model=self.fallback_model_var.get().strip(),
-                    output_dir=RECONSTRUCTED_DIR,
-                )
-                reconstructed_text, meta = reconstructor.reconstruct_text(
-                    masked_text=masked_text,
-                    context={"title": dmg_path.stem},
-                )
-                out_path = RECONSTRUCTED_DIR / f"{dmg_path.stem}_repaired.txt"
-                out_path.write_text(reconstructed_text, encoding="utf-8")
-
-                status = f"Done using {meta.get('model_used')} ({meta.get('latency_ms')} ms)"
-                if orig_text:
-                    lev = compute_levenshtein(orig_text, reconstructed_text)
-                    char_acc = max(0.0, (1.0 - lev / max(1, len(orig_text)))) * 100.0
-                    status += f" | Char Accuracy: {char_acc:.2f}%"
-
-                self.ui_queue.put(("file_done", (masked_text, reconstructed_text, status)))
-            except Exception as exc:
-                self.ui_queue.put(("file_error", str(exc)))
-
-        self.active_worker = threading.Thread(target=worker, daemon=True)
-        self.active_worker.start()
-
-    # -----------------------------------------------------------------------
-    # Worker 3: Safe Container Simulation
-    # -----------------------------------------------------------------------
-    def _start_simulation(self) -> None:
-        if self._is_busy():
-            messagebox.showwarning("Busy", "Another operation is currently running.")
-            return
-
-        target = self.sim_path_var.get().strip()
-        if not target:
-            messagebox.showwarning("Missing Path", "Choose a container .img path.")
-            return
-        if target.startswith("\\\\.\\") or (len(target) in (2, 3) and target[1] == ":"):
-            messagebox.showerror(
-                "Blocked for Safety",
-                "Simulation Lab only runs on container .img files (e.g., F:\\recovery_test\\test_disk.img), never raw drive letters!",
-            )
-            return
-
-        size_mb = int(self.sim_size_var.get())
-        overwrite_pct = float(round(self.sim_pct_var.get(), 1))
-
-        self.sim_log.delete("1.0", "end")
-        self.btn_sim_run.config(state="disabled")
-
-        def worker() -> None:
-            try:
-                ensure_output_dirs()
-                self._log_sim(f"[1/6] Generating ground-truth dataset...")
-                generate_ground_truth_dataset(output_dir=GROUND_TRUTH_DIR, manifest_path=MANIFEST_PATH)
-
-                self._log_sim(f"[2/6] Creating isolated container ({size_mb} MiB): {target}")
-                create_simulated_disk_image(target, size_mb=size_mb)
-                write_dataset_to_disk(target_path=target, manifest_path=MANIFEST_PATH, confirm=True)
-                apply_controlled_overwrite(target_path=target, overwrite_percent=overwrite_pct, confirm=True)
-
-                self._log_sim(f"[3/6] Carving files from container...")
-                carved = carve_device_or_image(device_path=target, output_dir=CARVED_DIR, i_own_this_device=True)
-                self._log_sim(f"  -> Carved {len(carved)} candidate files.")
-
-                self._log_sim(f"[4/6] Running deterministic gap detection...")
-                run_gap_detection_batch(
-                    ground_truth_manifest_path=MANIFEST_PATH,
-                    carved_dir=CARVED_DIR,
-                    output_dir=DAMAGE_MAPS_DIR,
-                )
-
-                self._log_sim(f"[5/6] Reconstructing missing spans with Gemini AI...")
-                run_reconstruction_batch(
-                    damage_maps_dir=DAMAGE_MAPS_DIR,
-                    output_dir=RECONSTRUCTED_DIR,
-                    api_key=self.api_key_var.get().strip(),
-                    primary_model=self.primary_model_var.get().strip(),
-                    fallback_model=self.fallback_model_var.get().strip(),
-                )
-
-                self._log_sim(f"[6/6] Evaluating accuracy...")
-                records = run_evaluation_pipeline(
-                    manifest_path=MANIFEST_PATH,
-                    reconstructed_dir=RECONSTRUCTED_DIR,
-                    damage_maps_dir=DAMAGE_MAPS_DIR,
-                    output_dir=EVALUATION_DIR,
-                    overwrite_pct=overwrite_pct,
-                )
-                for r in records:
-                    self._log_sim(
-                        f"  {r['id']:<24} | Damage={r['initial_damage_pct']}% | "
-                        f"CharAcc={r['char_accuracy']}% | WordAcc={r['word_accuracy']}% | ROUGE-L={r['rouge_l_f1']}%"
-                    )
-                self._log_sim(f"\nSaved evaluation report to: {EVALUATION_DIR}")
-                self.ui_queue.put(("sim_done", f"Evaluated {len(records)} files successfully!"))
-            except Exception as exc:
-                self._log_sim(f"[ERROR] {exc}")
-                self.ui_queue.put(("sim_error", str(exc)))
-
-        self.active_worker = threading.Thread(target=worker, daemon=True)
-        self.active_worker.start()
-
 
 def main() -> None:
     enable_high_dpi()
