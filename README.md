@@ -14,7 +14,8 @@ The entire system is cleanly consolidated into **4 executable files** plus this 
 | **`ai_recovery.py`** | Byte/text gap detector (ground-truth aligned & blind heuristic modes), Google Gemini API fill-in-the-middle reconstructor with automatic model fallback, and forensic evaluation metrics (Levenshtein character accuracy, WER, word accuracy, ROUGE-L, BLEU-4). |
 | **`gui_app.py`** | Full Windows Tkinter desktop GUI with 4 workflows, live bit-string (`0`/`1`) & hex mutation diff viewer, progress bar, and one-click Windows UAC Administrator elevation. |
 | **`Launch_Recovery_App.bat`** | Double-click Windows launcher that starts `gui_app.py` via `pythonw.exe` with no terminal window. |
-| **`README.md`** | Complete project architecture, theory, safety rules, and step-by-step usage guide. |
+| **`README.md`** | Complete project architecture, theory, safety rules, and technical overview. |
+| **[`USER_MANUAL.md`](USER_MANUAL.md)** | Beginner-friendly step-by-step user guide (PDF-convertible) for recovering deleted USB files. |
 
 > **Zero external pip dependencies required** for core recovery and GUI operation—built entirely on Python's standard library (`tkinter`, `ctypes`, `urllib`, `difflib`, `hashlib`, `os`).
 
