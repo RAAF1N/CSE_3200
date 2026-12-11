@@ -887,6 +887,9 @@ class RecoveryApp(tk.Tk):
         mode = self.auto_mode_var.get()
         new_file_text = self.auto_new_text_var.get().strip()
         overwrite_pct = float(round(self.auto_pct_var.get(), 1))
+        api_key = self.api_key_var.get().strip()
+        primary_model = self.primary_model_var.get().strip()
+        fallback_model = self.fallback_model_var.get().strip()
 
         is_same_name_mode = "New Same-Name File" in mode
         if is_same_name_mode and not new_file_text:
@@ -1036,12 +1039,12 @@ class RecoveryApp(tk.Tk):
                 # Step 5: AI Reconstruction
                 self.ui_queue.put(("auto_status", "Enhancing & recovering with Gemini AI..."))
                 self._log_auto(
-                    f"[5/5] Querying Gemini AI ({self.primary_model_var.get()} / fallback {self.fallback_model_var.get()})..."
+                    f"[5/5] Querying Gemini AI ({primary_model} / fallback {fallback_model})..."
                 )
                 reconstructor = GeminiReconstructor(
-                    api_key=self.api_key_var.get().strip(),
-                    primary_model=self.primary_model_var.get().strip(),
-                    fallback_model=self.fallback_model_var.get().strip(),
+                    api_key=api_key,
+                    primary_model=primary_model,
+                    fallback_model=fallback_model,
                     output_dir=RECONSTRUCTED_DIR,
                 )
                 doc_title = Path(src_path_str).stem if src_path_str else "RUET CSE 3200 Document"
@@ -1127,6 +1130,9 @@ class RecoveryApp(tk.Tk):
         orig_path = Path(orig_path_str) if orig_path_str else None
         overwrite_prefix = self.usb_overwrite_prefix_var.get().strip() or None
         use_ai = self.usb_use_ai_var.get()
+        api_key = self.api_key_var.get().strip()
+        primary_model = self.primary_model_var.get().strip()
+        fallback_model = self.fallback_model_var.get().strip()
 
         self.cancel_event.clear()
         self.usb_log_text.delete("1.0", "end")
@@ -1245,12 +1251,12 @@ class RecoveryApp(tk.Tk):
                 if use_ai:
                     self.ui_queue.put(("usb_status", "Reconstructing with Gemini AI..."))
                     self._log_usb(
-                        f"Querying Gemini AI ({self.primary_model_var.get()} / fallback {self.fallback_model_var.get()})..."
+                        f"Querying Gemini AI ({primary_model} / fallback {fallback_model})..."
                     )
                     reconstructor = GeminiReconstructor(
-                        api_key=self.api_key_var.get().strip(),
-                        primary_model=self.primary_model_var.get().strip(),
-                        fallback_model=self.fallback_model_var.get().strip(),
+                        api_key=api_key,
+                        primary_model=primary_model,
+                        fallback_model=fallback_model,
                         output_dir=RECONSTRUCTED_DIR,
                     )
                     title = orig_path.stem if orig_path else "USB Recovered Document"
